@@ -38,18 +38,6 @@
             [disabled]="loading()"
           />
         </div>
-        <div class="form-check mb-3">
-          <input
-            id="rememberMe"
-            type="checkbox"
-            class="form-check-input"
-            [ngModel]="rememberMe()"
-            (ngModelChange)="rememberMe.set($event)"
-            name="rememberMe"
-            [disabled]="loading()"
-          />
-          <label class="form-check-label" for="rememberMe">Remember me</label>
-        </div>
 
         @if (error()) {
           <div class="alert alert-danger py-2">{{ error() }}</div>

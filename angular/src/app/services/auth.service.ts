@@ -7,7 +7,6 @@ import { LoginResponse, Role } from '../models/models';
 import { RoleService } from './role.service';
 
 const STORAGE_KEY = 'bps_auth';
-const MAX_TIMEOUT_MS = 2_147_483_647;
 const ROLES: Role[] = ['ADMIN', 'SALE', 'STAFF', 'DELIVERY'];
 
 @Injectable({ providedIn: 'root' })
@@ -26,18 +25,27 @@ export class AuthService {
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
-      this.restoreStoredSession();
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const data: unknown = JSON.parse(raw);
+          if (this.isStoredSession(data)) {
+            this.setSession(data, false);
+          } else {
+            localStorage.removeItem(STORAGE_KEY);
+          }
+        } catch {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      }
     }
   }
 
-  login(username: string, password: string, rememberMe = false): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/login', { username, password, rememberMe }).pipe(
+  login(username: string, password: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/login', { username, password }).pipe(
       tap((res) => {
         if (res.success && res.role && res.token) {
-          this.setSession(
-            { role: res.role, name: res.name, username: res.username ?? username, token: res.token },
-            rememberMe
-          );
+          this.setSession({ role: res.role, name: res.name, username: res.username ?? username, token: res.token }, true);
         }
       })
     );
@@ -47,7 +55,7 @@ export class AuthService {
     return this.http.post<LoginResponse>('/api/auth/guest', {}).pipe(
       tap((res) => {
         if (res.success && res.role && res.token) {
-          this.setSession({ role: res.role, name: res.name, username: null, token: res.token }, false);
+          this.setSession({ role: res.role, name: res.name, username: null, token: res.token }, true);
         }
       })
     );
@@ -74,7 +82,6 @@ export class AuthService {
     this.token.set(null);
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem(STORAGE_KEY);
-      sessionStorage.removeItem(STORAGE_KEY);
     }
   }
 
@@ -86,17 +93,14 @@ export class AuthService {
 
   private setSession(
     session: { role: Role; name: string | null; username: string | null; token: string },
-    rememberMe: boolean
+    persist: boolean
   ): void {
     this.role.set(session.role);
     this.name.set(session.name);
     this.username.set(session.username);
     this.token.set(session.token);
-    if (isPlatformBrowser(this.platformId)) {
-      const storage = rememberMe ? localStorage : sessionStorage;
-      const otherStorage = rememberMe ? sessionStorage : localStorage;
-      storage.setItem(STORAGE_KEY, JSON.stringify(session));
-      otherStorage.removeItem(STORAGE_KEY);
+    if (isPlatformBrowser(this.platformId) && persist) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     }
     this.scheduleExpiry(session.token);
   }
@@ -127,12 +131,7 @@ export class AuthService {
         this.expireSession();
         return;
       }
-      this.expiryTimer = setTimeout(
-        () => millisecondsUntilExpiry > MAX_TIMEOUT_MS
-          ? this.scheduleExpiry(token)
-          : this.expireSession(),
-        Math.min(millisecondsUntilExpiry, MAX_TIMEOUT_MS)
-      );
+      this.expiryTimer = setTimeout(() => this.expireSession(), millisecondsUntilExpiry);
     } catch {
       this.clearSession();
     }
@@ -155,26 +154,5 @@ export class AuthService {
       && ROLES.includes(session['role'] as Role)
       && (session['name'] === null || typeof session['name'] === 'string')
       && (session['username'] === null || typeof session['username'] === 'string');
-  }
-
-  private restoreStoredSession(): void {
-    for (const storage of [localStorage, sessionStorage]) {
-      const raw = storage.getItem(STORAGE_KEY);
-      if (!raw) {
-        continue;
-      }
-      let data: unknown;
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        storage.removeItem(STORAGE_KEY);
-        continue;
-      }
-      if (this.isStoredSession(data)) {
-        this.setSession(data, storage === localStorage);
-        return;
-      }
-      storage.removeItem(STORAGE_KEY);
-    }
   }
 }

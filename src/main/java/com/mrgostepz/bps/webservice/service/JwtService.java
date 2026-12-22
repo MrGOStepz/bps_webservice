@@ -22,7 +22,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class JwtService {
 
     private static final long TOKEN_LIFETIME_SECONDS = 8 * 60 * 60;
-    private static final long REMEMBER_ME_TOKEN_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
@@ -48,12 +47,7 @@ public class JwtService {
     }
 
     public String issue(String subject, String role, String name) {
-        return issue(subject, role, name, false);
-    }
-
-    public String issue(String subject, String role, String name, boolean rememberMe) {
-        long lifetime = rememberMe ? REMEMBER_ME_TOKEN_LIFETIME_SECONDS : TOKEN_LIFETIME_SECONDS;
-        Instant expiresAt = Instant.now().plusSeconds(lifetime);
+        Instant expiresAt = Instant.now().plusSeconds(TOKEN_LIFETIME_SECONDS);
         Map<String, Object> claims = Map.of(
                 "sub", subject,
                 "role", role,

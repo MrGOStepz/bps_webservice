@@ -28,7 +28,7 @@ export const routes: Routes = [
       { path: 'admin/staff/new', component: StaffCreatePage, canActivate: [adminGuard] },
       { path: 'admin/staff/:id/edit', component: StaffEditPage, canActivate: [adminGuard] },
       { path: 'orders/:id/edit', component: OrderEditPage, canActivate: [roleGuard], data: { page: 'form' } },
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
+      { path: '', redirectTo: 'login', pathMatch: 'full' }
     ]
   },
   { path: '**', redirectTo: 'login' }

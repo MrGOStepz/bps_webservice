@@ -49,7 +49,7 @@ public class AuthService {
             logger.warn("Login rejected for invalid credentials or role for username '{}'", account.getUsername());
             return failure("Invalid username or password");
         }
-        return loginResponse(account, request.isRememberMe());
+        return loginResponse(account);
     }
 
     public LoginResponse guestLogin() {
@@ -61,9 +61,9 @@ public class AuthService {
         jwtService.revoke(token);
     }
 
-    private LoginResponse loginResponse(Staff staff, boolean rememberMe) {
+    private LoginResponse loginResponse(Staff staff) {
         return new LoginResponse(true, staff.getRole(), staff.getName(), "OK",
-                jwtService.issue(staff.getUsername(), staff.getRole(), staff.getName(), rememberMe),
+                jwtService.issue(staff.getUsername(), staff.getRole(), staff.getName()),
                 staff.getUsername(), staff.getStatus());
     }
 
