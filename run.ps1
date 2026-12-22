@@ -9,18 +9,18 @@ Usage:
   .\run.ps1 -BackendOnly   # only run Spring Boot
   .\run.ps1 -OpenWindows:$false  # run in the same console instead of opening new windows
 
-Access Points (Dev Mode):
-  Local:     http://localhost:4200           (Angular dev server)
+Access Points:
+  Dev:       http://localhost:4200           (Angular dev server; local only)
              http://localhost:8080           (Spring Boot backend)
-  Remote:    http://mrgostepz.thddns.net:5851 (port mapping: 5852 → 4200)
+  Production http://mrgostepz.thddns.net:5851 (forward external 5851 → app machine 8080)
 
 Notes:
 - Designed for PowerShell (pwsh.exe) and to be run from repository root.
 - Requires Java (matching Gradle toolchain) and Node/npm installed for Angular.
-- Angular dev server listens on all network interfaces (0.0.0.0:4200) for remote access.
-- In `prod` mode the Angular dist (dist/angular) is copied into Spring Boot's
-  `src/main/resources/static` so Spring serves the built frontend.
-- Port mapping configured: external port 5852 → internal port 4200 (Angular).
+- The Angular dev server is local-only; do not expose it to the internet.
+- In `prod` mode the Angular browser build is copied into Spring Boot's static root.
+- For production, forward external port 5851 to port 8080 on this machine and allow
+  inbound TCP 8080 through the machine's firewall.
 #>
 
 param(
@@ -40,38 +40,6 @@ if (-not (Test-Path $RepoRoot)) { $RepoRoot = Get-Location }
 $BackendPath = $RepoRoot
 $AngularPath = Join-Path $RepoRoot 'angular'
 $SpringStatic = Join-Path $RepoRoot 'src\main\resources\static'
-
-# Pull latest 'main' from origin first (safe update without forcing a checkout)
-if (Get-Command git -ErrorAction SilentlyContinue) {
-    Write-Host "Fetching latest 'main' from origin..."
-    Push-Location $RepoRoot
-    try {
-        $current = (& git rev-parse --abbrev-ref HEAD) -replace "`r|`n",''
-        & git fetch origin main --quiet
-        if ($current -eq 'main') {
-            Write-Host "On 'main' branch; pulling latest changes..."
-            & git pull origin main
-        }
-        else {
-            # Update (or create) local 'main' to match origin/main without checking it out
-            & git rev-parse --verify main > $null 2>&1
-            if ($LASTEXITCODE -eq 0) {
-                Write-Host "Updating local 'main' branch to origin/main..."
-                & git branch -f main origin/main
-            }
-            else {
-                Write-Host "Creating local 'main' branch from origin/main..."
-                & git branch main origin/main
-            }
-        }
-    } catch {
-        Write-Warning "Git operation failed: $_"
-    }
-    Pop-Location
-}
-else {
-    Write-Warning "git not found in PATH; skipping pull of 'main'."
-}
 
 function Check-Prereq {
     param($Name, $Cmd)
@@ -109,7 +77,7 @@ if ($Mode -eq 'dev') {
         Write-Host "Starting Angular dev server (npm start)..."
         Write-Host "Angular available at:"
         Write-Host "  Local:  http://localhost:4200"
-        Write-Host "  Remote: http://mrgostepz.thddns.net:5851 (DDNS with port mapping 5851→4200)"
+        Write-Host "  Remote access is disabled for the development server. Use -Mode prod for internet access."
         if (-not $NoInstall) {
             if (-not (Test-Path (Join-Path $AngularPath 'node_modules'))) {
                 Write-Host "node_modules not found, running npm install in $AngularPath..."
@@ -158,7 +126,7 @@ else {
         if ($LASTEXITCODE -ne 0) { Write-Error "Angular build failed."; Pop-Location; exit 1 }
         Pop-Location
 
-        $DistDir = Join-Path $AngularPath 'dist\angular'
+        $DistDir = Join-Path $AngularPath 'dist\angular\browser'
         if (-not (Test-Path $DistDir)) { Write-Error "Expected dist folder not found: $DistDir"; exit 1 }
 
         Write-Host "Copying built Angular files to Spring Boot static resources ($SpringStatic)..."
