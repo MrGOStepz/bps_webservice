@@ -67,7 +67,7 @@
         },
         "serve": {
           "options": {
-            "allowedHosts": ["mrgostepz.thddns.net"]
+            "allowedHosts": ["mrgostepz.thddns.net","localhost", "127.0.0.1"]
           },
           "builder": "@angular/build:dev-server",
           "configurations": {
