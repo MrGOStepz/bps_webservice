@@ -10,17 +10,15 @@ Usage:
   .\run.ps1 -OpenWindows:$false  # run in the same console instead of opening new windows
 
 Access Points:
-  Dev:       http://localhost:4200           (Angular dev server; local only)
+  Dev:       http://localhost:4200           (Angular dev server)
              http://localhost:8080           (Spring Boot backend)
-  Production http://mrgostepz.thddns.net:5851 (forward external 5851 → app machine 8080)
+  Production http://mrgostepz.thddns.net:5851
 
-Notes:
-- Designed for PowerShell (pwsh.exe) and to be run from repository root.
-- Requires Java (matching Gradle toolchain) and Node/npm installed for Angular.
-- The Angular dev server is local-only; do not expose it to the internet.
-- In `prod` mode the Angular browser build is copied into Spring Boot's static root.
-- For production, forward external port 5851 to port 8080 on this machine and allow
-  inbound TCP 8080 through the machine's firewall.
+Network setup:
+- The Angular dev server binds to 0.0.0.0:4200.
+- Forward external port 5851 to 192.168.0.48:4200 when using dev mode.
+- For production, forward external port 5851 to 192.168.0.48:8080 after running -Mode prod.
+- Allow inbound TCP 4200 (dev) or 8080 (production) through Windows Firewall.
 #>
 
 param(
@@ -77,7 +75,8 @@ if ($Mode -eq 'dev') {
         Write-Host "Starting Angular dev server (npm start)..."
         Write-Host "Angular available at:"
         Write-Host "  Local:  http://localhost:4200"
-        Write-Host "  Remote access is disabled for the development server. Use -Mode prod for internet access."
+        Write-Host "  LAN:    http://192.168.0.48:4200"
+        Write-Host "  External: http://mrgostepz.thddns.net:5851 (requires router port forwarding)"
         if (-not $NoInstall) {
             if (-not (Test-Path (Join-Path $AngularPath 'node_modules'))) {
                 Write-Host "node_modules not found, running npm install in $AngularPath..."
@@ -119,9 +118,7 @@ else {
             }
         }
 
-        # run ng build production explicitly
         Write-Host "Running ng build --configuration production..."
-        # Use npm run build to pick up script wrapper
         & npm run build -- --configuration production
         if ($LASTEXITCODE -ne 0) { Write-Error "Angular build failed."; Pop-Location; exit 1 }
         Pop-Location
@@ -145,7 +142,6 @@ else {
         if ($LASTEXITCODE -ne 0) { Write-Error "Gradle build failed."; Pop-Location; exit 1 }
         Pop-Location
 
-        # Optionally run the application
         Write-Host "Starting Spring Boot application (bootRun)..."
         $backendCommand = "Set-Location -LiteralPath '$BackendPath'; & '.\gradlew.bat' bootRun"
         if ($OpenWindows) {
@@ -158,4 +154,3 @@ else {
 }
 
 Write-Host "Run script completed (mode: $Mode)."
-
